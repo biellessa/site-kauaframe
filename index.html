@@ -85,7 +85,7 @@ async function enterApp(user){
     const {data:ok,error}=await sb.from('allowed_users').select('email').limit(1);if(error)throw error;
     if(!ok.length){await sb.auth.signOut();return showAuth('Este e-mail ainda não tem acesso. Peça para o Biel liberar.')}
     await loadCloud();
-  }catch(e){console.error(e);return showAuth('Não consegui carregar os dados. Verifique a internet e tente de novo.')}
+  }catch(e){console.error(e);const m=String(e?.message||e||'');return showAuth(/allowed_users|clients|items|relation|schema cache|does not exist/i.test(m)?'O banco ainda não foi configurado. Rode o script SQL no Supabase e tente de novo. (Detalhe: '+m+')':'Não consegui carregar os dados. (Detalhe: '+m+')')}
   currentUser=user;$('accountEmail').textContent=user.email||'';setSyncStatus('saved');$('authScreen').hidden=true;$('authPassword').value='';showDashboard();
   offerLocalMigration();
 }
