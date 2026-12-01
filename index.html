@@ -45,7 +45,7 @@ const KEY='editorial-studio-v2';const VIDEO_DB='kauaframe-editorial-videos';let 
 function loadLocalState(){try{let v=JSON.parse(localStorage.getItem(KEY));if(v?.clients)return v;let old=JSON.parse(localStorage.getItem('editorial-studio-v1'));if(old){return {clients:[{id:crypto.randomUUID(),name:old.client||'Meu primeiro cliente',description:'',color:'#c63b82',pillars:old.pillars||DEFAULT_PILLARS,items:old.items||[]}],activeClientId:null}}}catch(e){}return null}
 // ===== Banco online (Supabase): login, salvamento automático e vídeos =====
 const SUPABASE_URL='https://znbmufdnvjnjqieyxktq.supabase.co',SUPABASE_KEY='sb_publishable_jx1TkHI9-Na3Tr7t8TZWLg_nTXi4L6V';
-const sb=window.supabase?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
+const sb=window.supabase?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:true}}):null;
 let currentUser=null,synced={c:new Map(),i:new Map()},syncTimer=null,syncRunning=false,syncAgain=false,syncPending=false;
 function clientRow(c,i){const {items,...data}=c;return {id:c.id,position:i,data}}
 function itemRow(c,x){return {id:x.id,client_id:c.id,data:x}}
@@ -105,8 +105,9 @@ async function bootCloud(){
   $('logoutBtn').onclick=async()=>{if(syncPending||syncRunning){if(!await askConfirm('Ainda estou salvando suas últimas mudanças. Sair mesmo assim?','Sair','Sair da conta'))return}await sb.auth.signOut();currentUser=null;state={clients:[],activeClientId:null};resetSynced();showDashboard();showAuth()};
   window.addEventListener('beforeunload',e=>{if(syncPending||syncRunning){e.preventDefault();e.returnValue=''}});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshFromCloud()});
-  const {data:{session}}=await sb.auth.getSession();
-  if(session?.user)await enterApp(session.user);else showAuth();
+  // Login vale só enquanto a página está aberta: ao sair ou recarregar, pede a senha de novo.
+  try{Object.keys(localStorage).filter(k=>/^sb-.*-auth-token/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
+  showAuth();
 }
 function videoDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(VIDEO_DB,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('videos'))req.result.createObjectStore('videos')};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 async function putLocalVideo(id,file){const db=await videoDB();return new Promise((resolve,reject)=>{const tx=db.transaction('videos','readwrite');tx.objectStore('videos').put(file,id);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)}})}
